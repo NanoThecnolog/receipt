@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import * as dayjs from 'dayjs';
 import * as path from 'path';
 import * as fs from 'fs';
-import { RedisIdService } from 'src/services/utils/redis-id.service';
+import { RedisIdService } from '../../services/utils/redis-id.service';
 import { chromium } from 'playwright';
 
 interface ItemProps {
@@ -57,106 +57,145 @@ export class ReceiptService {
     item?: ItemProps;
   }): string {
     const signature = this.getSignatureBase64();
+    const escape = (value: string | number | undefined): string =>
+      String(value ?? '').replace(
+        /[&<>"']/g,
+        (char) =>
+          ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+          })[char]!,
+      );
+
     return `
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
+  <title>Recibo nº ${escape(data.receiptNumber)}</title>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      padding: 60px;
-      font-size: 14px;
-      line-height: 1.6;
-      color: #242424;
-    }
-
-    .title {
-      font-weight: bold;
-      margin-bottom: 30px;
-    }
-    .block {
-      margin-bottom: 20px;
-    }
-
-    .label {
-      font-weight: bold;
-    }
-
-    .spaced {
-      margin-top: 25px;
-    }
-
-    .signature{
-      position: absolute;
-      bottom: 120px;
-      left: 50px;
-      
-    }
-    .signature img {
-      width: 120px;
-      max-width: 100%;
-    }
-      .signature-line {
-      width: 220px;
-      border-top: 1px solid #000;
-      margin-top: 5px;
-      padding-top: 5px;
-      font-size: 12px;
-    }
-
-    .footer {
-      margin-top: 40px;
-    }
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #252b30; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.55; }
+    .page { width: 210mm; min-height: 296mm; padding: 18mm 20mm 12mm; display: flex; flex-direction: column; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; padding-bottom: 7mm; border-bottom: 2px solid #293e46; }
+    .eyebrow, .label, h2, th { font-size: 8pt; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #59676d; }
+    .eyebrow { margin-bottom: 3mm; }
+    h1 { font-size: 30pt; line-height: 1.1; font-weight: 400; letter-spacing: -1px; margin: 0 0 2mm; color: #21363e; }
+    .subtitle { font-size: 11pt; color: #59676d; }
+    .document-meta { text-align: right; padding-top: 1mm; flex-shrink: 0; }
+    .number { font-size: 14pt; color: #21363e; margin-bottom: 4mm; font-variant-numeric: tabular-nums; }
+    .date { font-size: 10pt; margin-top: 1mm; }
+    section { margin-top: 7mm; break-inside: avoid; }
+    h2 { margin: 0 0 4mm; }
+    .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
+    .party + .party { border-left: 1px solid #dce1e3; padding-left: 8mm; }
+    .name { font-size: 11pt; font-weight: 600; margin-bottom: 2mm; line-height: 1.45; overflow-wrap: anywhere; }
+    .detail { font-size: 9pt; color: #596168; margin-top: 1mm; }
+    .service { border-top: 1px solid #dce1e3; padding-top: 7mm; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th { text-align: left; padding: 0 0 3mm; border-bottom: 1px solid #dce1e3; }
+    td { padding: 4mm 0; vertical-align: top; border-bottom: 1px solid #dce1e3; overflow-wrap: anywhere; }
+    th:last-child, td:last-child { text-align: right; width: 33%; padding-left: 6mm; }
+    .service-name { font-weight: 600; font-size: 11pt; }
+    .service-description { color: #596168; font-size: 9pt; margin-top: 1mm; }
+    .reference { margin-top: 2mm; font-size: 9pt; color: #596168; }
+    .payment { display: flex; justify-content: space-between; align-items: center; gap: 6mm; padding: 5mm 6mm; margin-top: 6mm; background: #f2f5f4; border-left: 3px solid #3e595c; }
+    .payment-method { font-size: 9pt; margin-top: 1mm; }
+    .total { text-align: right; flex-shrink: 0; }
+    .amount { font-size: 23pt; line-height: 1.3; font-weight: 600; color: #21363e; margin-top: 1mm; font-variant-numeric: tabular-nums; }
+    .declaration { margin-top: 8mm; }
+    .declaration p { margin: 0; line-height: 1.8; }
+    .closing { margin-top: 7mm; break-inside: avoid; }
+    .location { text-align: center; font-size: 9pt; color: #596168; }
+    .signature { width: 76mm; margin: 6mm auto 0; text-align: center; }
+    .signature img { display: block; width: 34mm; height: 18mm; object-fit: contain; margin: 0 auto 1mm; }
+    .signature-name { border-top: 1px solid #8d999e; padding-top: 3mm; font-size: 10pt; font-weight: 600; }
+    .signature-caption { font-size: 8pt; color: #596168; margin-top: 1mm; }
+    footer { margin-top: auto; padding-top: 5mm; }
+    .footer-inner { border-top: 1px solid #dce1e3; padding-top: 3mm; display: flex; justify-content: space-between; gap: 5mm; font-size: 8pt; color: #596168; }
   </style>
 </head>
 <body>
+  <main class="page">
+    <header>
+      <div>
+        <div class="eyebrow">Comprovante de recebimento</div>
+        <h1>Recibo</h1>
+        <div class="subtitle">Prestação de serviços</div>
+      </div>
+      <div class="document-meta">
+        <div class="number">Nº ${escape(data.receiptNumber)}</div>
+        <div class="label">Data de emissão</div>
+        <div class="date">${escape(data.date)}</div>
+      </div>
+    </header>
 
-  <div class="title">RECIBO DE PRESTAÇÃO DE SERVIÇOS</div>
+    <section class="parties" aria-label="Identificação das partes">
+      <div class="party">
+        <h2>Prestador · Recebedor</h2>
+        <div class="name">Ericsson Gomes</div>
+        <div class="detail">CPF: 145.107.527-84</div>
+        <div class="detail">contato@ericssongomes.com</div>
+        <div class="detail">(21) 96629-6556</div>
+      </div>
+      <div class="party">
+        <h2>Contratante · Pagador</h2>
+        <div class="name">SoluRH — Soluções em Recursos Humanos</div>
+        <div class="detail">CNPJ: 64.503.996/0001-30</div>
+      </div>
+    </section>
 
-  <div class="block">
-    <span class="bold">RECIBO Nº:</span> ${data.receiptNumber}<br/>
-    <span class="bold">DATA:</span> ${data.date}
-  </div>
+    <section class="service">
+      <h2>Serviço prestado</h2>
+      <table>
+        <thead><tr><th scope="col">Descrição</th><th scope="col">Período de referência</th></tr></thead>
+        <tbody><tr>
+          <td>
+            <div class="service-name">${escape(data.item?.name)}</div>
+            <div class="service-description">${escape(data.item?.description)}</div>
+            <div class="reference">Referência: ${escape(data.item?.ref)}</div>
+          </td>
+          <td>${escape(data.period)}</td>
+        </tr></tbody>
+      </table>
+      <div class="payment">
+        <div>
+          <div class="label">Forma de pagamento</div>
+          <div class="payment-method">Pix · Chave: (21) 96629-6556</div>
+        </div>
+        <div class="total">
+          <div class="label">Valor recebido</div>
+          <div class="amount">${escape(data.item?.value)}</div>
+        </div>
+      </div>
+    </section>
 
-  <div class="block">
-    Recebi de SoluRH - Soluções em Recursos Humanos,<br/>
-    CPF/CNPJ: 64503996/0001-30,
-  </div>
+    <section class="declaration">
+      <h2>Declaração de recebimento</h2>
+      <p>Declaro ter recebido de <strong>SoluRH — Soluções em Recursos Humanos</strong>,
+      inscrita no CNPJ sob o nº 64.503.996/0001-30, a quantia de
+      <strong>${escape(data.item?.value)}</strong>, referente ao serviço e ao período
+      descritos neste recibo.</p>
+    </section>
 
-  <div class="block">
-    a quantia de ${data.item?.value}, referente à ${data.item?.description} ${data.item?.ref}.
-  </div>
-
-  <div class="block spaced">
-    <div class="label">Período referente:</div>
-    ${data.period}
-  </div>
-
-  <div class="block spaced">
-    <div class="label">Forma de pagamento:</div>
-    Pix – chave 21966296556
-  </div>
-
-  <div class="block spaced">
-    <div class="label">Prestador de serviços:</div>
-    Nome: Ericsson Gomes<br/>
-    CPF/CNPJ: 14510752784<br/>
-    E-mail: contato@ericssongomes.com<br/>
-    Telefone: 21 966296556
-  </div>
-
-  <div class="footer">
-    Rio de Janeiro/RJ, ${data.date}
-  </div>
-
-  <div class="signature">
-    <img src="${signature}" />
-    <div class="signature-line">
-      Assinatura do prestador
+    <div class="closing">
+      <div class="location">Rio de Janeiro/RJ, ${escape(data.date)}</div>
+      <div class="signature">
+        <img src="${signature}" alt="Assinatura de Ericsson Gomes" />
+        <div class="signature-name">Ericsson Gomes</div>
+        <div class="signature-caption">CPF: 145.107.527-84 · Prestador de serviços</div>
+      </div>
     </div>
-  </div>
 
+    <footer><div class="footer-inner">
+      <span>Ericsson Gomes · contato@ericssongomes.com</span>
+      <span>Recibo nº ${escape(data.receiptNumber)}</span>
+    </div></footer>
+  </main>
 </body>
 </html>
 `;

@@ -1,8 +1,8 @@
-import { Injectable } from '@nestjs/common';
-import { RedisService } from 'src/infra/redis/redis.service';
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { RedisService } from '../../infra/redis/redis.service';
 
 @Injectable()
-export class RedisIdService {
+export class RedisIdService implements OnModuleInit {
   private readonly KEY = 'rec:id';
   private readonly Initial = 3527;
 
@@ -11,11 +11,7 @@ export class RedisIdService {
   async onModuleInit() {
     const redis = this.redisService.getClient();
 
-    const exists = await redis.exists(this.KEY);
-
-    if (exists) {
-      await redis.setnx(this.KEY, this.Initial);
-    }
+    await redis.setnx(this.KEY, this.Initial);
   }
 
   async generate(): Promise<number> {
