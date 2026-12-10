@@ -8,9 +8,8 @@ import { ReceiptService } from '../receipt/receipt.service';
 export class MonthlyJob {
   private logger = new Logger('SendService');
   constructor(private readonly receiptService: ReceiptService) {}
-  //'*/1 * * * *' a cada 1 min
-  //'0 9 10 * *' todo dia 10 de cada mes, as 9 da manha
-  @Cron('20 15 10 * *', {
+  // Todo dia 18, às 10h, no horário de Brasília.
+  @Cron('0 10 18 * *', {
     timeZone: 'America/Sao_Paulo',
   })
   async handle() {
